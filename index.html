@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <title>BioHazard: Tiger Mode</title>
+    <style>
+        :root { --bg: #050505; --neon-blue: #00d2ff; --neon-red: #ff003c; --neon-green: #00ff41; }
+        body { background: var(--bg); color: white; font-family: 'Orbitron', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        #quiz-box { background: #111; padding: 40px; border-radius: 20px; border: 2px solid #333; width: 580px; position: relative; }
+        #question { font-size: 1.3rem; margin-bottom: 25px; min-height: 70px; border-left: 4px solid var(--neon-blue); padding-left: 15px; }
+        .options-grid { display: grid; gap: 12px; }
+        .opt-btn { background: #1a1a1f; border: 1px solid #444; color: #ccc; padding: 16px; border-radius: 12px; cursor: pointer; text-align: left; transition: 0.2s; }
+        .opt-btn:hover { border-color: var(--neon-blue); background: #222; }
+        .selected { border-color: var(--neon-blue) !important; background: #003540 !important; color: white !important; }
+        .controls { display: flex; gap: 10px; margin-top: 30px; }
+        .ctrl-btn { flex: 1; padding: 14px; border-radius: 10px; cursor: pointer; font-weight: bold; border: 1px solid #444; background: #222; color: #888; }
+        #finish-btn { background: #800000; color: white; border-color: #ff0000; }
+        #finish-btn:hover { background: #b30000; box-shadow: 0 0 15px #ff0000; }
+        .result-text { font-size: 1.5rem; font-weight: bold; margin: 20px 0; }
+        .blood { position: absolute; background: #8a0303; border-radius: 50%; pointer-events: none; animation: splat 0.6s forwards; }
+        @keyframes splat { 0% { transform: scale(0); opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="quiz-box">
+    <div id="progress" style="color:var(--neon-blue); margin-bottom:10px; font-weight:bold;">SYSTEM LOADING...</div>
+    <div id="question">Жүктелуде...</div>
+    <div class="options-grid" id="options"></div>
+    <div class="controls">
+        <button class="ctrl-btn" onclick="prev()">⬅ АРТҚА</button>
+        <button class="ctrl-btn" onclick="next()">АЛҒА ➡</button>
+        <button class="ctrl-btn" id="finish-btn" onclick="finish()">ТЕСТТІ АЯҚТАУ</button>
+    </div>
+</div>
+
+<script>
+    // Сұрақтар базасы (алдыңғы 40 сұрақтың қысқартылған үлгісі, бәрін осы жерге қой)
+    const db = [
+        { q: "ДНҚ репликациясы жартылай консервативті екенін кімдер дәлелдеді?", a: "Мезельсон мен Сталь", opt: ["Уотсон мен Крик", "Мезельсон мен Сталь", "Морган", "Мендель"] },
+        { q: "Гликолиздің оттегісіз кезеңінде 1 молекула глюкозадан неше АТФ түзіледі?", a: "2 АТФ", opt: ["36 АТФ", "2 АТФ", "38 АТФ", "4 АТФ"] },
+        { q: "Эукариоттық геннің ақпарат тасымайтын бөлігі қалай аталады?", a: "Интрон", opt: ["Экзон", "Интрон", "Кодон", "Промотор"] },
+        { q: "Мейоздың қай кезеңінде кроссинговер жүреді?", a: "Профаза I", opt: ["Профаза I", "Метафаза I", "Анафаза I", "Профаза II"] },
+        { q: "Жасушаның апоптоз (өзін-өзі жою) процесіне жауапты органоид?", a: "Лизосома", opt: ["Митохондрия", "Рибосома", "Лизосома", "Гольджи аппараты"] },
+        { q: "C4-фотосинтез жолы қай өсімдікке тән?", a: "Жүгері", opt: ["Бидай", "Күріш", "Жүгері", "Бұршақ"] },
+        { q: "Даун синдромы қай хромосоманың трисомиясынан болады?", a: "21-ші", opt: ["13-ші", "18-ші", "21-ші", "23-ші"] },
+        { q: "Фотосинтездің жарық фазасында түзілетін энергия сақтаушы молекула?", a: "НАДФ·Н", opt: ["НАДФ·Н", "Глюкоза", "Крахмал", "ФАД·Н2"] },
+        { q: "Адамдағы қан топтарының мұрагерлігі қай типке жатады?", a: "Кодоминанттылық", opt: ["Эпистаз", "Кодоминанттылық", "Полимерия", "Толық емес доминанттылық"] },
+        { q: "Тұқым қуалайтын өзгергіштіктің гомологтық қатарлар заңын кім ашты?", a: "Вавилов", opt: ["Вавилов", "Мендель", "Морган", "Дарвин"] },
+        { q: "Нефрон – қай мүшенің құрылымдық бірлігі?", a: "Бүйрек", opt: ["Бауыр", "Бүйрек", "Өкпе", "Жүрек"] },
+        { q: "Гликогеннің глюкозаға айналуын реттейтін гормон?", a: "Глюкагон", opt: ["Инсулин", "Глюкагон", "Адреналин", "Тироксин"] },
+        { q: "Мидың қай бөлігі тепе-теңдік пен қозғалысқа жауапты?", a: "Мишық", opt: ["Ортаңғы ми", "Мишық", "Сопақша ми", "Аралық ми"] },
+        { q: "Иммунитеттің жасушалық теориясын жасаған ғалым?", a: "Мечников", opt: ["Пастер", "Кох", "Мечников", "Эрлих"] },
+        { q: "Қанның ұюына қажетті витамин?", a: "К", opt: ["А", "С", "Д", "К"] },
+        { q: "Жасуша мембранасының негізін құрайтын молекулалар?", a: "Фосфолипидтер", opt: ["Нәруыздар", "Фосфолипидтер", "Нуклеотидтер", "Полисахаридтер"] },
+        { q: "АТФ молекуласындағы фосфор қалдықтарының саны?", a: "3", opt: ["1", "2", "3", "4"] },
+        { q: "Трансляция процесі қай жерде жүреді?", a: "Рибосомада", opt: ["Ядрода", "Рибосомада", "Цитоплазмада", "Митохондрияда"] },
+        { q: "Сплайсинг дегеніміз не?", a: "Интрондарды кесіп тастау", opt: ["ДНҚ еселенуі", "Интрондарды кесіп тастау", "Нәруыз жиналуы", "РНҚ синтезі"] },
+        { q: "Генотип пен орта жағдайының әсерінен көрінетін белгілер?", a: "Фенотип", opt: ["Геном", "Фенотип", "Мутация", "Идиоадаптация"] },
+        { q: "Популяциядағы даралар санының күрт азаюы?", a: "Генетикалық дрейф", opt: ["Мутация", "Генетикалық дрейф", "Оқшаулану", "Сұрыпталу"] },
+        { q: "Аналогтық мүшелерге мысал:", a: "Көбелектің қанаты мен құстың қанаты", opt: ["Киттің жүзбеқанаты мен ит аяғы", "Көбелектің қанаты мен құстың қанаты", "Адам қолы мен құс қанаты", "Барлығы"] },
+        { q: "Адамда соқыр ішек қандай мүше?", a: "Рудимент", opt: ["Атавизм", "Рудимент", "Аналогтық", "Гомологтық"] },
+        { q: "Биосфера туралы ілімнің негізін салушы?", a: "Вернадский", opt: ["Вернадский", "Зюсс", "Геккель", "Ламарк"] },
+        { q: "Энергияның қанша пайызы келесі деңгейге өтеді?", a: "10%", opt: ["1%", "5%", "10%", "50%"] },
+        { q: "Фотосинтез кезіндегі судың фотолизі қайда жүреді?", a: "Тилакоид ішінде", opt: ["Стромада", "Тилакоид ішінде", "Мембрана арасында", "Вакуольде"] },
+        { q: "Соматотропин гормоны артық бөлінсе (ересектерде)?", a: "Акромегалия", opt: ["Гигантизм", "Базедов", "Акромегалия", "Микседема"] },
+        { q: "Жүйке импульсін нейрон денесінен алып кететін өсінді?", a: "Аксон", opt: ["Дендрит", "Аксон", "Синапс", "Медиатор"] },
+        { q: "Көздің торлы қабығындағы жарыққа сезімтал жасушалар?", a: "Құтышалар мен таяқшалар", opt: ["Нейрондар", "Құтышалар мен таяқшалар", "Эпителий", "Линзалар"] },
+        { q: "Кребс циклі қай жерде жүреді?", a: "Митохондрия матриксінде", opt: ["Кристаларда", "Митохондрия матриксінде", "Цитоплазмада", "Рибосомада"] },
+        { q: "Өсімдіктердегі жынысты ұрпақ қалай аталады?", a: "Гаметофит", opt: ["Спорофит", "Гаметофит", "Зигота", "Эндосперм"] },
+        { q: "ДНҚ молекуласының спираль екенін ашқандар?", a: "Уотсон мен Крик", opt: ["Уотсон мен Крик", "Мендель", "Дарвин", "Павлов"] },
+        { q: "Қанның құрамындағы гемоглобин қандай металға бай?", a: "Темір", opt: ["Магний", "Мыс", "Темір", "Мырыш"] },
+        { q: "Сперматогенездің 'өсу' кезеңіндегі жасуша?", a: "I реттік сперматоцит", opt: ["Сперматогония", "I реттік сперматоцит", "Сперматида", "Сперматозоид"] },
+        { q: "Гомозиготалы ағзаның генотипін көрсетіңіз:", a: "AA немесе aa", opt: ["Aa", "AA немесе aa", "Ab", "AaBb"] },
+        { q: "Мейоз нәтижесінде неше гаплоидты жасуша түзіледі?", a: "4", opt: ["1", "2", "4", "8"] },
+        { q: "Жарық сүйгіш өсімдіктер қалай аталады?", a: "Гелиофиттер", opt: ["Сциофиттер", "Гелиофиттер", "Гидрофиттер", "Ксерофиттер"] },
+        { q: "Адамның тыныс алу орталығы қай мида?", a: "Сопақша ми", opt: ["Ортаңғы ми", "Сопақша ми", "Мишық", "Үлкен ми"] },
+        { q: "Ас қорыту жолындағы нәруыздарды ыдырататын фермент?", a: "Пепсин", opt: ["Амилаза", "Липаза", "Пепсин", "Мальтаза"] },
+        { q: "Өсімдіктердің көбею мүшелеріне не жатады?", a: "Гүл, жеміс, тұқым", opt: ["Тамыр, сабақ", "Гүл, жеміс, тұқым", "Жапырақ, бүршік", "Тек тұқым"] }
+    ];
+
+    let cur = 0;
+    let choices = {};
+
+    function render() {
+        document.getElementById('progress').innerText = `ВОПРОС: ${cur + 1} / ${db.length}`;
+        document.getElementById('question').innerText = db[cur].q;
+        const opts = document.getElementById('options');
+        opts.innerHTML = '';
+        db[cur].opt.forEach(o => {
+            const b = document.createElement('button');
+            b.className = 'opt-btn' + (choices[cur] === o ? ' selected' : '');
+            b.innerText = o;
+            b.onclick = () => { choices[cur] = o; render(); };
+            opts.appendChild(b);
+        });
+    }
+
+    function next() { if(cur < db.length - 1) { cur++; render(); } }
+    function prev() { if(cur > 0) { cur--; render(); } }
+
+    function finish() {
+        let score = 0;
+        db.forEach((item, i) => { if(choices[i] === item.a) score++; });
+
+        let message = "";
+        let color = "";
+
+        if(score === 40) { message = "СЕН НАҒЫЗ ТИГРСЫҢ! 🐯"; color = "var(--neon-green)"; }
+        else if(score >= 35) { message = "МЫҚТЫСЫҢ! БОЛАШАҚ ДӘРІГЕР! 👨‍⚕️"; color = "var(--neon-blue)"; }
+        else if(score >= 10) { message = "ЖАМАН ЕМЕС, БІРАҚ ӘЛІ ОҚУ КЕРЕК... 📚"; color = "orange"; }
+        else { message = "ТУПОЙСЫҢ БА? БИОЛОГИЯ ОҚЫ! 🤡"; color = "var(--neon-red)"; bloodSplash(); }
+
+        document.getElementById('quiz-box').innerHTML = `
+            <h1 style="color:${color}">АНАЛИЗ АЯҚТАЛДЫ</h1>
+            <div class="result-text" style="color:${color}">${message}</div>
+            <p>Дұрыс жауап: ${score} / 40</p>
+            <button class="ctrl-btn" onclick="location.reload()" style="width:100%; margin-top:20px">ҚАЙТА КӨРІК</button>
+        `;
+    }
+
+    function bloodSplash() {
+        for(let i=0; i<30; i++) {
+            const d = document.createElement('div');
+            d.className = 'blood';
+            d.style.left = Math.random() * 100 + 'vw'; d.style.top = Math.random() * 100 + 'vh';
+            d.style.width = d.style.height = Math.random() * 30 + 10 + 'px';
+            document.body.appendChild(d);
+        }
+    }
+
+    render();
+</script>
+</body>
+</html>
